@@ -3,12 +3,10 @@
 ## Module Dependency Rules
 
 ```text
-visualizer ─────────┐
-                    ▼
-benchmark ──► simulation-core (zero external runtime dependencies)
-                    ▲
-simulation-tests ───┘ (also depends on benchmark)
-benchmark-jmh ──────┘
+visualizer ──┬──► benchmark ──► simulation-core (zero external runtime dependencies)
+             └────────────────► simulation-core
+simulation-tests ─────────────► benchmark + simulation-core
+benchmark-jmh ────────────────► simulation-core
 ```
 
 - `simulation-core` MUST remain completely independent of LibGDX, LWJGL, and UI concerns.
@@ -31,6 +29,7 @@ benchmark-jmh ──────┘
   - `SparseIntentBuffer`: primitive-array conflict resolver with `O(touched)` reset and `MoveListener` hook for Phase 3/4 dirty wake-up.
   - `TickMetrics`: reusable in-place per-tick metric container.
 - `com.fallingsand.core.strategy`: `StrategyType`, `UpdateStrategy`, `FullGridUpdateStrategy` (Phase 1–2 baseline), `DirtyCellUpdateStrategy` (Phase 3 double-buffered sparse active-set tracking).
+- `com.fallingsand.visualizer`: `VisualizerController` owns UI-facing simulation commands through public `SimulationEngine` APIs; `GridRenderer` uploads the primitive Grid into one LibGDX texture; `GridViewport` maps screen/world positions to Y-up grid coordinates; `BrushStroke` provides continuous brush painting; `SimulationClock` separates render frames from Tick accumulation; `FallingSandAppV2` handles the current resizable application; `DesktopLauncher` starts LWJGL3 and smoke mode.
 - `ChunkDirtyUpdateStrategy` (Phase 4 two-level scheduling) is also in `com.fallingsand.core.strategy`; it tracks only active chunks and the dirty cells inside those chunks.
 
 ### Tick Data Flow
@@ -90,7 +89,13 @@ SimulationEngine.step()
 
   Material occupancy and initial potential-active ratios are recorded separately using actual material counts and the full Grid size as denominator. Per-Tick candidate ratio is also recorded, but candidate definitions remain strategy-specific. Schema Version 2 uses explicit metric names, NA for non-applicable chunk-only values, and exact ordered headers documented in [CSV_SCHEMA_V2.md](CSV_SCHEMA_V2.md).
 
-  Formal CLI runs require a Git commit and empty `git status --porcelain --untracked-files=all`. Exploratory runs are allowed but are marked `unversioned_run`; Git state is never fabricated. Initial/final hashes verify regenerated state but the original Snapshot bytes are not archived.
+  Formal CLI runs require a Git commit and empty `git status --porcelain --untracked-files=all`. Exploratory runs are allowed but are marked `unversioned_run`; Git state is never fabricated. Initial/final hashes verify regenerated state. Normal benchmark CLI runs keep the initial snapshot in memory; exact initial bytes are archived only by the separate Phase 6.1 Pilot workflow, not by ordinary V2 CSV output.
+
+## Optional Coordinate Diagnostics
+
+`SimulationEngine` owns an optional primitive `DiagnosticCollector`. When disabled, no collector is attached to the strategy and the normal core/benchmark path is unchanged. Enabling diagnostics through `setDiagnosticsEnabled(true)` creates a `PrimitiveDiagnosticCollector`, attaches it to the active strategy, and records candidate, active, wake-up, successful-move destination, processed-chunk and active-chunk coordinates.
+
+`diagnosticSnapshot()` returns a detached `PrimitiveDiagnosticCollector.DiagnosticSnapshot` with copied primitive arrays for the latest tick. The record's array accessors expose mutable arrays, so consumers should treat them as read-only. Diagnostic callbacks run inside `UpdateStrategy.step()` and therefore add to `tickTimeNs` when enabled; standard benchmark execution leaves diagnostics disabled. Snapshot array copying occurs after the strategy timer stops, although it adds to the visualizer's overall frame work. Diagnostic timings are not comparable to ordinary benchmark results.
 
   Tick buffers are processed and released per Run by the CLI session. CSV writes occur after Run/Tick timing stops. JVM heap/GC observations remain approximate and are not per-Strategy memory measures. The existing `SimulationEngine.step()` timer encloses `UpdateStrategy.step()` only; Engine metric reset, Tick Count update, post-step copy, hashing, and CSV are excluded. Independent JVM forks, JMH, JFR, allocation rate, multithreaded benchmarking, and GUI measurements remain out of scope.
 

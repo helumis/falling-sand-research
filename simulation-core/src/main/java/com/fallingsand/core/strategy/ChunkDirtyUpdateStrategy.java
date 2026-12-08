@@ -1,5 +1,6 @@
 package com.fallingsand.core.strategy;
 
+import com.fallingsand.core.engine.DiagnosticCollector;
 import com.fallingsand.core.engine.SparseIntentBuffer;
 import com.fallingsand.core.engine.TickMetrics;
 import com.fallingsand.core.grid.SimulationGrid;
@@ -53,6 +54,7 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
     private int nextActiveChunkCount;
 
     private SparseIntentBuffer intentBuffer;
+    private DiagnosticCollector diagnosticCollector;
     private int arrayExpansionCount;
 
     // Per-step / callback working state (no per-tick allocations)
@@ -155,6 +157,11 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
     }
 
     @Override
+    public void setDiagnosticCollector(DiagnosticCollector collector) {
+        diagnosticCollector = collector;
+    }
+
+    @Override
     public void onCellMutated(SimulationGrid grid, int index, MaterialRegistry registry) {
         if (intentBuffer == null
                 || gridWidth != grid.getWidth()
@@ -200,6 +207,7 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
         // 1. Iterate only Active Chunks and only Active Cells within those chunks
         for (int ci = 0; ci < processedChunks; ci++) {
             int chunkId = activeChunks[ci];
+            if (diagnosticCollector != null) diagnosticCollector.onProcessedChunk(chunkId);
             inActiveChunk[chunkId] = false;
 
             int count = activeCountByChunk[chunkId];
@@ -212,6 +220,7 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
 
             for (int p = start; p < end; p++) {
                 int index = activeCellsByChunk[p];
+                if (diagnosticCollector != null) diagnosticCollector.onCandidateCell(index);
                 inActiveCell[index] = false;
 
                 byte mat = grid.getCellUnchecked(index);
@@ -220,6 +229,7 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
                 }
                 chunkHadMovable = true;
                 activeMovableCells++;
+                if (diagnosticCollector != null) diagnosticCollector.onActiveCell(index);
 
                 int y = index / width;
                 int x = index - y * width;
@@ -236,6 +246,7 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
 
             if (chunkHadMovable) {
                 activeChunksWithMovables++;
+                if (diagnosticCollector != null) diagnosticCollector.onActiveChunk(chunkId);
             }
         }
 
@@ -286,6 +297,7 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
     }
 
     private void onCellMoved(int sourceIndex, int destIndex) {
+        if (diagnosticCollector != null) diagnosticCollector.onMove(sourceIndex, destIndex);
         enqueueNextActiveIfMovable(destIndex);
 
         int sy = sourceIndex / gridWidth;
@@ -341,6 +353,7 @@ public final class ChunkDirtyUpdateStrategy implements UpdateStrategy {
             int writePos = chunkOffsets[chunkId] + nextCountByChunk[chunkId];
             nextCellsByChunk[writePos] = index;
             nextCountByChunk[chunkId]++;
+            if (diagnosticCollector != null) diagnosticCollector.onWakeupCell(index);
             if (!inNextActiveChunk[chunkId]) {
                 inNextActiveChunk[chunkId] = true;
                 nextActiveChunks[nextActiveChunkCount++] = chunkId;

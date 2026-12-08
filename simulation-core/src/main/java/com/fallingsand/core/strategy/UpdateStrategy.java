@@ -1,5 +1,6 @@
 package com.fallingsand.core.strategy;
 
+import com.fallingsand.core.engine.DiagnosticCollector;
 import com.fallingsand.core.engine.TickMetrics;
 import com.fallingsand.core.grid.SimulationGrid;
 import com.fallingsand.core.material.MaterialRegistry;
@@ -26,6 +27,10 @@ public interface UpdateStrategy {
      * Notifies the strategy that a single cell was mutated externally (e.g., user brush input).
      */
     void onCellMutated(SimulationGrid grid, int index, MaterialRegistry registry);
+
+    /** Optional coordinate diagnostics; default implementations do not collect. */
+    default void setDiagnosticCollector(DiagnosticCollector collector) {
+    }
 
     /**
      * Advances the simulation by one tick and populates {@code metrics}.

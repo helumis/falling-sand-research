@@ -10,7 +10,9 @@ build/
 *.iml
 *.ipr
 *.iws
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
 .DS_Store
 Thumbs.db
 out/

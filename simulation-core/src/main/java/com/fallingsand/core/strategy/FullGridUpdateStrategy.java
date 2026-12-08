@@ -1,5 +1,6 @@
 package com.fallingsand.core.strategy;
 
+import com.fallingsand.core.engine.DiagnosticCollector;
 import com.fallingsand.core.engine.SparseIntentBuffer;
 import com.fallingsand.core.engine.TickMetrics;
 import com.fallingsand.core.grid.SimulationGrid;
@@ -16,6 +17,8 @@ import com.fallingsand.core.random.RandomSource;
 public final class FullGridUpdateStrategy implements UpdateStrategy {
 
     private SparseIntentBuffer intentBuffer;
+    private DiagnosticCollector diagnosticCollector;
+    private final SparseIntentBuffer.MoveListener moveListener = this::onDiagnosticMove;
 
     @Override
     public String name() {
@@ -35,6 +38,11 @@ public final class FullGridUpdateStrategy implements UpdateStrategy {
         } else {
             intentBuffer.ensureCapacity(size);
         }
+    }
+
+    @Override
+    public void setDiagnosticCollector(DiagnosticCollector collector) {
+        diagnosticCollector = collector;
     }
 
     @Override
@@ -66,9 +74,11 @@ public final class FullGridUpdateStrategy implements UpdateStrategy {
         int index = 0;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
+                if (diagnosticCollector != null) diagnosticCollector.onCandidateCell(index);
                 byte mat = grid.getCellUnchecked(index);
                 if (mat != MaterialId.AIR && mat != MaterialId.WALL) {
                     activeMovableCells++;
+                    if (diagnosticCollector != null) diagnosticCollector.onActiveCell(index);
                     int target = MaterialRules.computeTargetIndex(
                             grid, x, y, index, mat, tick, seed, random, registry);
                     if (target != index) {
@@ -80,7 +90,8 @@ public final class FullGridUpdateStrategy implements UpdateStrategy {
             }
         }
 
-        int changedCells = intentBuffer.applyAndReset(grid);
+        int changedCells = intentBuffer.applyAndReset(grid,
+                diagnosticCollector == null ? null : moveListener);
         metrics.setCandidateCells(candidateCells);
         metrics.setActiveCells(activeMovableCells);
         metrics.setNextActiveCells(0);
@@ -92,5 +103,11 @@ public final class FullGridUpdateStrategy implements UpdateStrategy {
         metrics.setBufferExpansionsCumulative(intentBuffer.getExpansionCount());
         metrics.setActiveChunks(0);
         metrics.setProcessedChunks(0);
+    }
+
+    private void onDiagnosticMove(int sourceIndex, int destinationIndex) {
+        if (diagnosticCollector != null) {
+            diagnosticCollector.onMove(sourceIndex, destinationIndex);
+        }
     }
 }

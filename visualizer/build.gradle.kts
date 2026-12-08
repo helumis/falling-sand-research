@@ -6,6 +6,8 @@ plugins {
 val gdxVersion = providers.gradleProperty("gdxVersion").get()
 val lwjgl3Version = providers.gradleProperty("lwjgl3Version").get()
 
+val junitVersion = providers.gradleProperty("junitVersion").get()
+
 dependencies {
     implementation(project(":simulation-core"))
     implementation(project(":benchmark"))
@@ -14,6 +16,10 @@ dependencies {
     implementation("com.badlogicgames.gdx:gdx:$gdxVersion")
     implementation("com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion")
     implementation("com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop")
+
+    testImplementation(platform("org.junit:junit-bom:$junitVersion"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 application {

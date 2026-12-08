@@ -24,7 +24,7 @@ Comparing three Grid Update Strategies under identical simulation semantics, mat
 - `simulation-core`: Pure Java simulation engine (no LibGDX or benchmark dependencies).
 - `benchmark`: Headless, reproducible experiment runner, scenario generator, metrics collector, environment recorder, and CSV exporters (depends only on `simulation-core`).
 - `simulation-tests`: JUnit 5 unit, integration, determinism, and strategy-equivalence tests.
-- `visualizer`: Interactive LibGDX GUI (Simulation, Experiment, and Results screens).
+- `visualizer`: Interactive LibGDX GUI backed directly by `simulation-core`.
 - `benchmark-jmh`: JMH microbenchmarks for low-level data structures and traversal primitives.
 
 ## Prerequisites (macOS Apple Silicon)
@@ -40,6 +40,7 @@ export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
 ```zsh
 ./gradlew build
 ./gradlew :simulation-tests:test
+./gradlew :visualizer:test
 ```
 
 ## Running Applications
@@ -48,19 +49,16 @@ export JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home
   ```zsh
   ./gradlew :benchmark:run --args="--width 100 --height 100 --scenario LOW_ACTIVITY --material-occupancy-ratio 0.01 --distribution UNIFORM --strategies FULL_GRID,DIRTY_CELL,CHUNK_DIRTY --chunk-size 32 --seed 42 --warmup 100 --ticks 1000 --repetitions 3 --order ROTATING --output experiments/results"
   ```
-- **Interactive LibGDX Visualizer** (Phase 7; macOS `-XstartOnFirstThread` is configured automatically in Gradle):
+- **Interactive LibGDX Visualizer** (Phase 7.5-7.7 desktop app; macOS `-XstartOnFirstThread` is configured automatically in Gradle):
   ```zsh
   ./gradlew :visualizer:run
   ```
+  The desktop entrypoint uses `FallingSandAppV2`: left/middle/right mouse controls painting, panning and erasing; wheel zoom; `Space` pauses; `N` steps once; `R`/`E` reset or randomize; `1`-`4` select materials; `F1`-`F3` switch strategies; `S`/`L` save/load `.fssnap` archives; and `D` enables optional coordinate diagnostics. See [Visualizer Controls](docs/VISUALIZER.md) for the complete key map.
 
 ## Documentation
 
-- [Architecture Overview](docs/ARCHITECTURE.md): Module dependencies, memory layout, core data flow, two-level chunk scheduling, metrics, and estimated primitive-array memory costs.
-- [Simulation Semantics](docs/SIMULATION_SEMANTICS.md): Synchronous tick pipeline, material rules, conflict resolution, conservation and determinism guarantees, Dirty Cell sleep/wake-up rules, and Chunk + Dirty Cell equivalence requirements.
-- [Benchmarking Guide](docs/BENCHMARKING.md): CLI configuration, scenarios/distributions, warm-up/restore semantics, timing and metric definitions, CSV schemas, environment metadata, and reproducibility limits.
-- [CSV Schema V2](docs/CSV_SCHEMA_V2.md): Exact V2 column order, field definitions, NA rules, and experiment/run completion protocol.
-- [Phase 6.1 Preflight](docs/BENCHMARKING.md): Pilot Schedule planning/replay, exact Snapshot archives, and formal Git/environment gates.
-- [Phase 6.1 Preflight](docs/BENCHMARKING.md): Pilot matrix planning, Snapshot replay, formal Git gate, and replay/CSV validation instructions.
+- [Documentation Index](docs/README.md): Current manuals, technical specifications, experimental protocol, and validation reports.
+- [MVP Release Report](docs/MVP_RELEASE_REPORT.md): current build/test evidence, exploratory reproducibility check, known limitations, and handoff status.
 
 ## Output Locations
 

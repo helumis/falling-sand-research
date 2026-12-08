@@ -23,6 +23,7 @@ public final class SimulationEngine {
     private UpdateStrategy strategy;
     private long seed;
     private long tickCount;
+    private PrimitiveDiagnosticCollector diagnosticCollector;
 
     public SimulationEngine(int width, int height, long seed) {
         this(new SimulationGrid(width, height), MaterialRegistry.createDefault(),
@@ -52,9 +53,11 @@ public final class SimulationEngine {
         long currentTick = tickCount;
         lastTickMetrics.resetForTick(currentTick);
 
+        if (diagnosticCollector != null) diagnosticCollector.beginTick(currentTick);
         long startNs = System.nanoTime();
         strategy.step(grid, currentTick, seed, random, registry, lastTickMetrics);
         long elapsedNs = System.nanoTime() - startNs;
+        if (diagnosticCollector != null) diagnosticCollector.endTick();
 
         lastTickMetrics.setTickTimeNs(elapsedNs);
         tickCount = currentTick + 1L;
@@ -129,6 +132,27 @@ public final class SimulationEngine {
     public void setStrategy(UpdateStrategy newStrategy) {
         this.strategy = Objects.requireNonNull(newStrategy, "newStrategy must not be null");
         this.strategy.initialize(grid);
+        this.strategy.setDiagnosticCollector(diagnosticCollector);
+    }
+
+    public void setDiagnosticsEnabled(boolean enabled) {
+        if (enabled) {
+            if (diagnosticCollector == null) {
+                diagnosticCollector = new PrimitiveDiagnosticCollector(grid.size());
+            }
+            strategy.setDiagnosticCollector(diagnosticCollector);
+        } else {
+            strategy.setDiagnosticCollector(null);
+            diagnosticCollector = null;
+        }
+    }
+
+    public boolean diagnosticsEnabled() {
+        return diagnosticCollector != null;
+    }
+
+    public PrimitiveDiagnosticCollector.DiagnosticSnapshot diagnosticSnapshot() {
+        return diagnosticCollector == null ? null : diagnosticCollector.snapshot();
     }
 
     public UpdateStrategy getStrategy() {

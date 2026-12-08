@@ -1,0 +1,32 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build Visualizer (Gradle Wrapper)",
+			"type": "shell",
+			"command": "./gradlew",
+			"args": [
+				":visualizer:classes",
+				"--no-daemon"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gradle"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Smoke Test Visualizer (Gradle Wrapper)",
+			"type": "shell",
+			"command": "./gradlew",
+			"args": [
+				":visualizer:run",
+				"--args=--smoke-test",
+				"--no-daemon"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		}
+	]
+}

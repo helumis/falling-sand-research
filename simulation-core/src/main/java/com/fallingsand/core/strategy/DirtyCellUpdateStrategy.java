@@ -1,5 +1,6 @@
 package com.fallingsand.core.strategy;
 
+import com.fallingsand.core.engine.DiagnosticCollector;
 import com.fallingsand.core.engine.SparseIntentBuffer;
 import com.fallingsand.core.engine.TickMetrics;
 import com.fallingsand.core.grid.SimulationGrid;
@@ -27,6 +28,7 @@ public final class DirtyCellUpdateStrategy implements UpdateStrategy {
     private int nextActiveCount;
 
     private SparseIntentBuffer intentBuffer;
+    private DiagnosticCollector diagnosticCollector;
     private int arrayExpansionCount;
 
     // Reusable per-step state for the zero-allocation wake-up callbacks
@@ -78,6 +80,11 @@ public final class DirtyCellUpdateStrategy implements UpdateStrategy {
     }
 
     @Override
+    public void setDiagnosticCollector(DiagnosticCollector collector) {
+        diagnosticCollector = collector;
+    }
+
+    @Override
     public void onCellMutated(SimulationGrid grid, int index, MaterialRegistry registry) {
         int size = grid.size();
         if (capacity < size) {
@@ -124,6 +131,7 @@ public final class DirtyCellUpdateStrategy implements UpdateStrategy {
         // 1. Read Current State & Generate Movement Intents (strictly from activeCells)
         for (int i = 0; i < candidateCells; i++) {
             int index = activeCells[i];
+            if (diagnosticCollector != null) diagnosticCollector.onCandidateCell(index);
             inActive[index] = false;
 
             byte mat = grid.getCellUnchecked(index);
@@ -131,6 +139,7 @@ public final class DirtyCellUpdateStrategy implements UpdateStrategy {
                 continue;
             }
             activeMovableCells++;
+            if (diagnosticCollector != null) diagnosticCollector.onActiveCell(index);
 
             int y = index / width;
             int x = index - y * width;
@@ -181,6 +190,7 @@ public final class DirtyCellUpdateStrategy implements UpdateStrategy {
     private MaterialRegistry activeRegistryForStep;
 
     private void onCellMoved(int sourceIndex, int destIndex) {
+        if (diagnosticCollector != null) diagnosticCollector.onMove(sourceIndex, destIndex);
         // Destination now contains the moved SAND or WATER cell and must remain active.
         enqueueNextActiveIfMovable(destIndex);
 
@@ -211,6 +221,7 @@ public final class DirtyCellUpdateStrategy implements UpdateStrategy {
         if (!inNextActive[index]) {
             inNextActive[index] = true;
             nextActiveCells[nextActiveCount++] = index;
+            if (diagnosticCollector != null) diagnosticCollector.onWakeupCell(index);
         } else {
             tickDeduplicatedAdditions++;
         }
